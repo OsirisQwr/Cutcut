@@ -1025,7 +1025,7 @@ fn akun_google_dan_cloud() {
     click(&mut hp, "Unggah otomatis setiap proyek ditutup");
     click(&mut hp, "Rak Edit");
     shot(&mut hp, "89b-hp-awal-isi");
-    click(&mut hp, "Buka Liburan HP");
+    click(&mut hp, "Proyek Liburan HP");
     click(&mut hp, "Daftar proyek");
     until(&mut hp, "unggah otomatis", |_| g.lock().files.values().any(|f| f.about.contains("Liburan HP")));
     // Komputer mendapat versi HP dan tetap punya datanya sendiri.
@@ -1116,7 +1116,9 @@ fn tampilan_awal_dan_alatnya() {
     h.run_steps(3);
     assert!(!h.state().in_project && h.query_by_label("Belum ada proyek").is_some());
     // Alat tanpa media langsung terbuka.
-    click(&mut h, "Mulai Teks jadi suara");
+    click(&mut h, "Semua alat");
+    h.run_steps(30);
+    reach(&mut h, "Teks jadi suara");
     assert!(h.state().in_project);
     shot(&mut h, "95-teks-jadi-suara");
     let back = |h: &mut H| {
@@ -1126,6 +1128,8 @@ fn tampilan_awal_dan_alatnya() {
     };
     back(&mut h);
     // Urutan pilihan dipertahankan, dan ide untuk agent ikut terbawa tanpa langsung dikirim.
+    click(&mut h, "Rak Lab AI");
+    h.run_steps(20);
     let e = h.get_by_role_and_label(Role::TextInput, "Ide untuk Agent AI");
     e.click();
     h.run_steps(2);
@@ -1137,6 +1141,7 @@ fn tampilan_awal_dan_alatnya() {
     assert_eq!(h.state().p.media(first).unwrap().kind, MediaKind::Image);
     shot(&mut h, "96-agent");
     back(&mut h);
+    click(&mut h, "Rak Beranda");
     // Video vertikal mengubah kanvas; potong per adegan memakai klip pertama.
     h.state_mut().begin_with(Start::Tool(2), vec![v.clone()]);
     until(&mut h, "vertikal", |h| h.state().p.clips().count() == 1 && h.state().p.ratio == Ratio::Tall);
@@ -1144,11 +1149,16 @@ fn tampilan_awal_dan_alatnya() {
     back(&mut h);
     until(&mut h, "sampul", |_| std::fs::read_dir(d.join("data/sampul")).is_ok_and(|d| d.flatten().filter(|f| f.path().extension().is_some_and(|x| x == "jpg")).count() >= 2));
     shot(&mut h, "98-awal-isi");
-    click(&mut h, "Alat berikutnya");
-    assert!(h.query_by_label("Alat sebelumnya").is_some());
     click(&mut h, "Tampilkan sebagai daftar");
-    click(&mut h, "Tema terang");
+    click(&mut h, "Pengaturan");
+    h.run_steps(12);
+    // Tunggu pemberitahuan hilang agar tidak menutupi pilihan tema.
+    std::thread::sleep(Duration::from_secs(8));
+    h.run_steps(60);
+    click(&mut h, "Terang");
+    click(&mut h, "Tutup");
     h.run_steps(4);
+    assert_eq!(h.state().settings.theme, "light");
     shot(&mut h, "99-awal-terang");
     click(&mut h, "Tampilkan sebagai kisi");
     click(&mut h, "Rak Lab AI");
@@ -1194,7 +1204,7 @@ fn tampilan_awal_dan_alatnya() {
 fn hp_menu_bawah_dan_rasio() {
     let d = fresh("hp-menu");
     let mut h = start_sized(&d, vec2(412.0, 892.0), Account::with(Server::at("http://127.0.0.1:9"), "", |_| Ok(())));
-    click(&mut h, "Video baru");
+    click(&mut h, "Buat proyek");
     if h.state().sheet.is_some() {
         click(&mut h, "Kembali ke timeline");
     }
