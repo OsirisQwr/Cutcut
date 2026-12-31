@@ -1,0 +1,81 @@
+# Membuat APK Android saja. Dijalankan manual: Actions > Buat APK > Run workflow.
+# Simpan sebagai .github/workflows/apk.yml di cabang utama.
+name: Buat APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTUP_TOOLCHAIN: 1.101.0
+  GH_TOKEN: ${{ github.token }}
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  android:
+    name: APK Android
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target/hp/aarch64-linux-android
+          key: apk-${{ hashFiles('Cargo.lock') }}
+          restore-keys: apk-
+
+      # Bahan besar (FFmpeg, whisper, model) diambil dari rilis publik proyek asli.
+      # bahan.py memeriksa sidiknya sebelum dibuka.
+      - name: Bahan
+        run: |
+          BAHAN=$(python -c 'import json; print(json.load(open("alat/bahan.json"))["tag"])')
+          gh release download "$BAHAN" -R thumanggors/cancut -p cancut-bahan.zip -D target
+          python alat/bahan.py buka target/cancut-bahan.zip
+
+      - name: Nomor versi
+        run: |
+          VERSI=$(python alat/versi.py nomor "${{ github.run_number }}")
+          # Alamat pembaruan diarahkan ke repo ini, bukan ke proyek asli.
+          python alat/versi.py pasang "$VERSI" "${{ github.server_url }}/${{ github.repository }}"
+
+      - name: Alat Android
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          rustup target add aarch64-linux-android
+          S="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat"
+          yes | "$S" --licenses > /dev/null || true
+          "$S" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" > /dev/null
+          echo "CANCUT_SDK=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "CANCUT_JDK=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+
+      # Pakai kunci sendiri bila secret-nya ada; kalau tidak, buat kunci sementara.
+      - name: Kunci tanda tangan
+        env:
+          ANDROID_P12: ${{ secrets.ANDROID_P12 }}
+          ANDROID_SANDI: ${{ secrets.ANDROID_SANDI }}
+        run: |
+          mkdir -p rahasia
+          if [ -n "$ANDROID_P12" ] && [ -n "$ANDROID_SANDI" ]; then
+            printf '%s' "$ANDROID_P12" | base64 -d > rahasia/android.p12
+            printf '%s' "$ANDROID_SANDI" > rahasia/android-sandi.txt
+          else
+            echo "::warning::Memakai kunci sementara. APK berikutnya tidak bisa menimpa yang ini."
+            printf '%s' "$(openssl rand -hex 24)" > rahasia/android-sandi.txt
+            "$CANCUT_JDK/bin/keytool" -genkeypair -keystore rahasia/android.p12 -storetype PKCS12 \
+              -storepass:file rahasia/android-sandi.txt -alias cancut \
+              -keyalg RSA -keysize 3072 -validity 18250 -dname "CN=CanCut"
+          fi
+
+      - name: Buat APK
+        run: python android/buat.py --tanpa-daftar
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: CanCut-apk
+          path: dist/CanCut-*.apk
+          compression-level: 0
+          if-no-files-found: error
