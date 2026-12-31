@@ -70,12 +70,6 @@ impl CloudUi {
             queue: vec![],
         }
     }
-    pub(crate) fn show(&mut self) {
-        self.open = true;
-    }
-    pub(crate) fn signed_in(&self) -> bool {
-        self.account.profile().is_some()
-    }
     pub(crate) fn modal(&self) -> bool {
         self.open
     }
@@ -188,7 +182,8 @@ impl App {
         let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 56.0), Sense::click());
         let name = who.as_ref().map_or("Masuk ke akun".into(), |p| format!("Akun {}", p.email));
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.clone()));
-        ui.painter().rect_filled(r, 10, if resp.hovered() || resp.has_focus() { c.raised } else { c.panel });
+        let lift = ui.ctx().animate_bool_with_time(resp.id, resp.hovered() || resp.has_focus(), super::theme::MOTION);
+        super::theme::glass(ui.painter(), r, 16, super::theme::tokens(ui.ctx()), lift);
         let at = r.left_center() + vec2(26.0, 0.0);
         ui.painter().circle_filled(at, 16.0, if who.is_some() { c.accent } else { c.hover });
         let (first, a, b) = match &who {
@@ -197,7 +192,7 @@ impl App {
         };
         ui.painter().text(at, Align2::CENTER_CENTER, first, FontId::proportional(16.0), if who.is_some() { c.on_accent } else { c.text });
         let text = egui::Rect::from_min_max(egui::pos2(r.left() + 52.0, r.top() + 9.0), r.max - vec2(8.0, 6.0));
-        let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(text));
+        let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(text).layout(egui::Layout::top_down(egui::Align::Min)));
         inner.spacing_mut().item_spacing.y = 2.0;
         inner.add(egui::Label::new(bold(a)).truncate().selectable(false));
         inner.add(egui::Label::new(RichText::new(b).color(c.dim).small()).truncate().selectable(false));

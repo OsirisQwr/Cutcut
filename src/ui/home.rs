@@ -1,6 +1,6 @@
 //! Beranda: proyek di perangkat ini, cloud, dan sampah. Di Windows menunya di samping, di HP di bawah.
 use super::cloud::Shelf;
-use super::theme::{bold, fit, modal, pal};
+use super::theme::{MOTION, S8, S16, S32, S48, backdrop, bold, fit, glass, modal, pal, tokens};
 use super::{App, Msg, Want, clock, ponsel};
 use crate::model::{Project, TPS, ticks};
 use crate::sistem::PERANGKAT;
@@ -15,8 +15,6 @@ use std::time::SystemTime;
 /// Sampul proyek yang sudah dimuat, dan yang pembuatannya pernah dicoba.
 #[derive(Default)]
 pub(crate) struct Covers {
-    /// Gambar latar beranda.
-    pub art: HashMap<&'static str, TextureHandle>,
     loaded: HashMap<PathBuf, Option<TextureHandle>>,
     tried: HashSet<String>,
     busy: bool,
@@ -24,9 +22,6 @@ pub(crate) struct Covers {
 impl Covers {
     pub fn clear(&mut self) {
         self.loaded.clear();
-    }
-    pub fn has(&self, p: &Path) -> bool {
-        self.loaded.get(p).is_some_and(|t| t.is_some())
     }
     fn get(&mut self, ctx: &egui::Context, p: PathBuf) -> Option<TextureHandle> {
         self.loaded
@@ -115,8 +110,9 @@ pub(crate) fn card(ui: &mut egui::Ui, small: bool, w: f32, k: Card, tools: impl 
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Proyek {}", k.name)));
     let hot = resp.hovered() || resp.has_focus();
     let p = ui.painter().clone();
-    if small || hot {
-        p.rect_filled(r, 10, if hot { c.raised } else { c.panel });
+    let lift = ui.ctx().animate_bool_with_time(resp.id, hot, MOTION);
+    if small || lift > 0.0 {
+        glass(&p, r, 16, tokens(ui.ctx()), lift);
     }
     let a = if small { Rect::from_min_size(r.min + vec2(8.0, 8.0), art) } else { Rect::from_min_size(r.min, art) };
     p.rect_filled(a, 8, c.stage);
@@ -153,20 +149,24 @@ pub(crate) fn card(ui: &mut egui::Ui, small: bool, w: f32, k: Card, tools: impl 
         name(ui);
     } else {
         // Di komputer tombolnya berada di atas sampul.
-        let top = Rect::from_min_size(a.min + vec2(6.0, 6.0), vec2(a.width() - 12.0, 26.0));
+        let top = Rect::from_min_size(a.min + vec2(S8, S8), vec2(a.width() - S16, 44.0));
         let bar = &mut ui.new_child(egui::UiBuilder::new().max_rect(top).layout(egui::Layout::right_to_left(egui::Align::Center)));
-        bar.spacing_mut().item_spacing.x = 5.0;
+        bar.spacing_mut().item_spacing.x = S8;
+        bar.spacing_mut().interact_size = vec2(44.0, 44.0);
         tools(bar);
         name(&mut ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(pos2(r.left() + 4.0, a.bottom() + 5.0), r.max - vec2(4.0, 0.0)))));
     }
     resp.clicked()
 }
 /// Susun kartu dalam kisi di komputer atau daftar di HP.
+fn columns(width: f32) -> usize {
+    ((width + S16) / (164.0 + S16)).floor().max(1.0) as usize
+}
 pub(crate) fn grid<T>(ui: &mut egui::Ui, small: bool, items: &[T], mut each: impl FnMut(&mut egui::Ui, f32, &T)) {
-    let gap = if small { 8.0 } else { 14.0 };
+    let gap = if small { S8 } else { S16 };
     ui.spacing_mut().item_spacing = vec2(gap, gap);
     let all = ui.available_width() - 6.0;
-    let n = if small { 1 } else { ((all + gap) / (164.0 + gap)).floor().max(1.0) as usize };
+    let n = if small { 1 } else { columns(all) };
     let w = (all - gap * (n as f32 - 1.0)) / n as f32;
     for row in items.chunks(n) {
         ui.horizontal(|ui| row.iter().for_each(|i| each(ui, w, i)));
@@ -212,33 +212,51 @@ impl App {
 
     pub(crate) fn home(&mut self, ui: &mut egui::Ui) {
         self.next_cover();
-        let c = pal(ui.ctx());
+        let t = tokens(ui.ctx());
         let small = self.small;
         let shelf = self.awan.shelf;
+        backdrop(ui.painter(), ui.max_rect(), t);
         if small {
             ponsel::touch(ui);
-            egui::Panel::bottom("beranda-menu").exact_size(60.0).show_separator_line(false).frame(egui::Frame::new().fill(c.panel)).show(ui, |ui| self.home_tabs(ui));
+            egui::Panel::bottom("beranda-menu").exact_size(64.0).show_separator_line(false).frame(egui::Frame::new().fill(t.surface_raised)).show(ui, |ui| self.home_tabs(ui));
             #[cfg(target_os = "android")]
-            self.bars(shelf == Shelf::Here || self.settings.theme != "light");
-            if shelf == Shelf::Here {
-                egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| self.front_phone(ui));
-                return;
-            }
+            self.bars(self.settings.theme != "light");
+            self.home_top(ui);
         } else {
-            self.backdrop(ui);
-            egui::Panel::left("beranda-samping").exact_size(204.0).resizable(false).show_separator_line(false).frame(egui::Frame::new().inner_margin(12)).show(ui, |ui| self.home_side(ui));
+            egui::Panel::left("beranda-samping").exact_size(208.0).resizable(false).show_separator_line(false).frame(egui::Frame::new().fill(t.surface_raised).inner_margin(S16 as i8)).show(ui, |ui| self.home_side(ui));
         }
-        self.home_top(ui);
-        let frame = egui::Frame::new().inner_margin(egui::Margin { left: if small { 14 } else { 22 }, right: if small { 14 } else { 16 }, top: if small { 12 } else { 2 }, bottom: 8 });
-        egui::CentralPanel::default().frame(if small { frame.fill(c.bg) } else { frame }).show(ui, |ui| match shelf {
-            Shelf::Here => self.front(ui),
-            Shelf::All => {
-                egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.project_list(ui));
+        // Beranda mengatur tepinya sendiri agar ikut tergulir.
+        let margin = match shelf {
+            Shelf::Here => 0.0,
+            _ if small => S16,
+            _ => S32,
+        };
+        egui::CentralPanel::default().frame(egui::Frame::new().inner_margin(margin as i8)).show(ui, |ui| {
+            // Target sentuh minimal 44 pt di seluruh beranda.
+            ui.spacing_mut().interact_size = vec2(44.0, 44.0);
+            ui.spacing_mut().button_padding = vec2(S16, S8);
+            // Halaman baru muncul perlahan sambil naik sedikit.
+            let now = ui.input(|i| i.time);
+            let id = egui::Id::unique("halaman-masuk");
+            let (was, since) = ui.data(|d| d.get_temp::<(Shelf, f64)>(id)).filter(|v| v.0 == shelf).unwrap_or((shelf, now));
+            ui.data_mut(|d| d.insert_temp(id, (was, since)));
+            let k = ((now - since) as f32 / (MOTION * 1.5)).clamp(0.0, 1.0);
+            let k = 1.0 - (1.0 - k).powi(3);
+            if k < 1.0 {
+                ui.ctx().request_repaint();
+                ui.multiply_opacity(k);
+                ui.add_space(S16 * (1.0 - k));
             }
-            Shelf::Lab => self.lab_shelf(ui),
-            Shelf::Cloud => self.cloud_shelf(ui),
-            Shelf::Trash => self.trash_shelf(ui),
-            Shelf::Me => self.me_shelf(ui),
+            match shelf {
+                Shelf::Here => self.front(ui),
+                Shelf::All => {
+                    egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.project_list(ui, false));
+                }
+                Shelf::Lab => self.lab_shelf(ui),
+                Shelf::Cloud => self.cloud_shelf(ui),
+                Shelf::Trash => self.trash_shelf(ui),
+                Shelf::Me => self.me_shelf(ui),
+            }
         });
     }
     /// Ikon bilah status HP: terang di atas gambar malam dan tema gelap.
@@ -250,24 +268,17 @@ impl App {
         }
     }
 
+    /// Bilah atas HP.
     fn home_top(&mut self, ui: &mut egui::Ui) {
-        let c = pal(ui.ctx());
-        let small = self.small;
-        let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(if small { 14 } else { 22 }, 6));
-        egui::Panel::top("beranda-atas").exact_size(if small { 52.0 } else { 42.0 }).show_separator_line(false).frame(if small { frame.fill(c.panel) } else { frame }).show(ui, |ui| {
+        let frame = egui::Frame::new().inner_margin(egui::Margin::symmetric(S16 as i8, S8 as i8));
+        egui::Panel::top("beranda-atas").exact_size(64.0).show_separator_line(false).frame(frame).show(ui, |ui| {
             ui.horizontal_centered(|ui| {
-                if small {
-                    ui.add(egui::Image::new((self.logo.id(), vec2(28.0, 28.0))));
-                    ui.label(bold("CanCut").size(17.0));
-                }
+                ui.add(egui::Image::new((self.logo.id(), vec2(24.0, 24.0))));
+                ui.label(bold("CanCut").size(16.0));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if small {
-                        self.gear(ui);
-                        self.update_pill(ui);
-                        self.job_status(ui);
-                    } else {
-                        self.home_icons(ui);
-                    }
+                    self.gear(ui);
+                    self.update_pill(ui);
+                    self.job_status(ui);
                 });
             });
         });
@@ -290,28 +301,20 @@ impl App {
         }
     }
 
-    /// Judul "Proyek", tombolnya, dan semua kartu proyek.
-    pub(crate) fn project_list(&mut self, ui: &mut egui::Ui) {
+    /// Judul "Proyek", tombolnya, dan kartu proyek. Di beranda (`home`) hanya yang terbaru.
+    pub(crate) fn project_list(&mut self, ui: &mut egui::Ui, home: bool) {
         let c = pal(ui.ctx());
         let small = self.small;
         ui.horizontal(|ui| {
-            ui.label(bold("Proyek").size(if small { 17.0 } else { 15.0 }));
+            ui.label(bold("Proyek").size(16.0));
             ui.label(RichText::new(self.entries.len().to_string()).color(c.dim));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if !small {
-                    if ui.button(format!("{} Cloud", ic::CLOUD)).on_hover_text("Proyek di cloud").clicked() {
-                        self.go(Shelf::Cloud);
-                    }
-                    if ui.button(format!("{} Sampah", ic::TRASH)).clicked() {
-                        self.go(Shelf::Trash);
-                    }
-                }
-                if ui.button(if small { format!("{} Buka file", ic::FOLDER_OPEN) } else { format!("{} Buka file proyek", ic::FOLDER_OPEN) }).clicked() {
+                if small && !home && ui.button(format!("{} Buka file", ic::FOLDER_OPEN)).clicked() {
                     self.ask(Want::Project);
                 }
-                if !small {
+                if !small && !self.entries.is_empty() {
                     let list = self.settings.list_view;
-                    let r = ui.button(if list { ic::SQUARES_FOUR } else { ic::LIST });
+                    let r = ui.add(egui::Button::new(RichText::new(if list { ic::SQUARES_FOUR } else { ic::LIST }).size(24.0)).frame(false));
                     let l = if list { "Tampilkan sebagai kisi" } else { "Tampilkan sebagai daftar" };
                     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, l));
                     if r.on_hover_text(l).clicked() {
@@ -320,19 +323,17 @@ impl App {
                     }
                 }
                 if self.entries.len() > 6 || !self.search.is_empty() {
-                    let w = ui.available_width().min(190.0) - 8.0;
-                    let r = ui.add(egui::TextEdit::singleline(&mut self.search).desired_width(w).background_color(c.panel).hint_text("Cari proyek"));
+                    let w = ui.available_width().min(192.0) - S8;
+                    let r = ui.add(egui::TextEdit::singleline(&mut self.search).desired_width(w).min_size(vec2(w, 44.0)).align(egui::Align2::LEFT_CENTER).background_color(c.panel).hint_text("Cari proyek"));
                     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Nama yang dicari"));
                 }
             });
         });
         if self.entries.is_empty() {
-            ui.add_space(if small { 120.0 } else { 24.0 });
-            ui.vertical_centered(|ui| {
-                ui.label(RichText::new(ic::FILM_SLATE).size(44.0).color(c.dim));
-                ui.label(bold("Belum ada proyek").size(15.0));
-                ui.label(RichText::new(if small { "Tekan Video baru di tab Edit untuk mulai." } else { "Tekan Buat proyek, atau tarik video ke jendela ini." }).color(c.dim));
-            });
+            ui.label(RichText::new("Belum ada proyek").color(c.dim));
+            if !small {
+                ui.label(RichText::new("Proyek baru akan muncul di sini. Anda juga bisa menarik video ke jendela ini.").color(c.dim).small());
+            }
             return;
         }
         ui.add_space(2.0);
@@ -342,12 +343,28 @@ impl App {
             ui.label(RichText::new("Tidak ada proyek dengan nama itu.").color(c.dim));
         }
         let rows = small || self.settings.list_view;
-        grid(ui, rows, &entries, |ui, w, e| {
+        // Di beranda cukup yang terbaru: dua baris kartu di komputer, tiga proyek di HP.
+        let most = if !home || !find.is_empty() {
+            usize::MAX
+        } else if small {
+            3
+        } else if rows {
+            6
+        } else {
+            2 * columns(ui.available_width() - 6.0)
+        };
+        grid(ui, rows, &entries[..entries.len().min(most)], |ui, w, e| {
             let k = Card { name: &e.name, about: format!("{} klip · {}", e.clips, ago(e.modified)), badge: clock(ticks(e.seconds)), cover: self.cover(ui.ctx(), cover_path(&self.data, &e.id)) };
             if card(ui, rows, w, k, |ui| self.project_tools(ui, e)) {
                 self.open_entry(&e.id);
             }
         });
+        if home && (small || entries.len() > most) {
+            let r = ui.button("Semua proyek");
+            if r.clicked() {
+                self.go(Shelf::All);
+            }
+        }
     }
     fn project_tools(&mut self, ui: &mut egui::Ui, e: &Entry) {
         let r = ui.menu_button(ic::DOTS_THREE, |ui| {
@@ -427,10 +444,11 @@ impl App {
         ui.add_space(10.0);
         let c = pal(ui.ctx());
         for (icon, l, what) in [(ic::CLOUD, "Cloud", Shelf::Cloud), (ic::TRASH, "Sampah", Shelf::Trash), (ic::GEAR, "Setelan aplikasi", Shelf::Me)] {
-            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::click());
+            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), S48), Sense::click());
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, l));
-            ui.painter().rect_filled(r, 10, if resp.hovered() { c.raised } else { c.panel });
-            ui.painter().text(r.left_center() + vec2(16.0, 0.0), Align2::LEFT_CENTER, icon, FontId::proportional(20.0), c.text);
+            let lift = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), MOTION);
+            glass(ui.painter(), r, 16, tokens(ui.ctx()), lift);
+            ui.painter().text(r.left_center() + vec2(16.0, 0.0), Align2::LEFT_CENTER, icon, FontId::proportional(24.0), c.text);
             ui.painter().text(r.left_center() + vec2(48.0, 0.0), Align2::LEFT_CENTER, l, FontId::proportional(15.0), c.text);
             ui.painter().text(r.right_center() - vec2(16.0, 0.0), Align2::RIGHT_CENTER, ic::CARET_RIGHT, FontId::proportional(16.0), c.dim);
             if resp.clicked() {

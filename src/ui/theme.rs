@@ -68,6 +68,73 @@ pub const LIGHT: Palette = Palette {
     stage: c(0xEDEFF2),
 };
 
+/// Jarak pada kisi 8 poin.
+pub const S8: f32 = 8.0;
+pub const S16: f32 = 16.0;
+pub const S24: f32 = 24.0;
+pub const S32: f32 = 32.0;
+pub const S48: f32 = 48.0;
+
+/// Warna menurut perannya, untuk beranda. Porsi 60-30-10: `surface` sebagai dasar,
+/// `surface_raised` dan `border` untuk bidang, `accent` hanya untuk aksi utama dan keadaan aktif.
+#[derive(Clone, Copy)]
+pub struct Tokens {
+    pub surface: Color32,
+    pub surface_raised: Color32,
+    pub text_primary: Color32,
+    pub text_secondary: Color32,
+    pub border: Color32,
+    pub accent: Color32,
+    pub on_accent: Color32,
+}
+
+pub fn tokens(ctx: &egui::Context) -> Tokens {
+    let p = pal(ctx);
+    let white = |a| Color32::from_rgba_unmultiplied(255, 255, 255, a);
+    let [surface, surface_raised, border] = if ctx.theme() == Theme::Dark { [c(0x0F1012), white(12), white(28)] } else { [c(0xEEF1F4), white(165), Color32::from_black_alpha(20)] };
+    Tokens { surface, surface_raised, border, text_primary: p.text, text_secondary: p.dim, accent: p.accent, on_accent: p.on_accent }
+}
+
+/// Lama gerak antarmuka beranda, dalam detik.
+pub const MOTION: f32 = 0.18;
+
+/// Bidang kaca: isi tembus pandang, garis tepi, dan kilau tipis di tepi atas.
+/// `lift` 0..1 mengikuti sorotan; kartunya terangkat dan tepinya menguat.
+pub fn glass(p: &egui::Painter, r: egui::Rect, radius: u8, t: Tokens, lift: f32) {
+    let r = r.translate(egui::vec2(0.0, -2.0 * lift));
+    if lift > 0.0 {
+        let shadow = egui::Shadow { offset: [0, 8], blur: 24, spread: 0, color: Color32::from_black_alpha((48.0 * lift) as u8) };
+        p.add(shadow.as_shape(r, radius));
+    }
+    p.rect_filled(r, radius, t.surface_raised);
+    if lift > 0.0 {
+        p.rect_filled(r, radius, t.surface_raised.gamma_multiply(0.6 * lift));
+    }
+    let edge = t.border.lerp_to_gamma(t.accent, 0.6 * lift);
+    p.rect_stroke(r, radius, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+    let shine = Color32::from_white_alpha(if p.ctx().theme() == Theme::Dark { 24 } else { 200 });
+    p.hline(r.x_range().shrink(f32::from(radius)), r.top() + 1.0, Stroke::new(1.0, shine));
+}
+
+/// Latar di balik kaca: dua pendar aksen yang lembut. Diam, agar tidak terus menggambar ulang.
+pub fn backdrop(p: &egui::Painter, r: egui::Rect, t: Tokens) {
+    p.rect_filled(r, 0, t.surface);
+    for (x, y, size, strength) in [(0.12, 0.08, 0.55, 0.22), (0.92, 0.85, 0.65, 0.14)] {
+        let at = r.lerp_inside(egui::vec2(x, y));
+        let radius = size * r.width().max(r.height());
+        let mut m = egui::Mesh::default();
+        m.colored_vertex(at, t.accent.gamma_multiply(strength));
+        for i in 0..=48 {
+            let a = i as f32 / 48.0 * std::f32::consts::TAU;
+            m.colored_vertex(at + radius * egui::vec2(a.cos(), a.sin()), Color32::TRANSPARENT);
+        }
+        for i in 1..=48 {
+            m.add_triangle(0, i, i + 1);
+        }
+        p.with_clip_rect(r).add(m);
+    }
+}
+
 pub fn pal(ctx: &egui::Context) -> Palette {
     if ctx.theme() == Theme::Dark { DARK } else { LIGHT }
 }
