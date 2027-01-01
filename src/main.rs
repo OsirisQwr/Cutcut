@@ -1,5 +1,5 @@
 #![windows_subsystem = "windows"]
-//! CanCut. Tanpa argumen: membuka editor. Dengan argumen: beberapa perintah baris perintah.
+//! Cucut. Tanpa argumen: membuka editor. Dengan argumen: beberapa perintah baris perintah.
 use cancut::export::{Codec, Engine, Progress, Settings, recommended_kbps};
 use cancut::{media, store};
 use std::path::PathBuf;
@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 
-const HELP: &str = "CanCut - editor video
+const HELP: &str = "Cucut - editor video
 
 Pemakaian:
   cancut [FILE...]                    buka editor, impor FILE bila ada
@@ -19,7 +19,7 @@ Pemakaian:
       --hevc                          pakai HEVC, bukan H.264
       --bitrate KBPS                  (bawaan: sesuai ukuran)
       --mesin nvenc|amf|cpu           (bawaan: otomatis)
-  cancut hapus-kunci                  hapus semua API key dan login Google CanCut dari komputer ini
+  cancut hapus-kunci                  hapus semua API key dan login Google Cucut dari komputer ini
   cancut --help | --version
 ";
 
@@ -43,7 +43,7 @@ fn cli(a: &[String]) -> anyhow::Result<()> {
                 cancut::secrets::delete(p.id())?;
             }
             cancut::akun::Account::new().forget()?;
-            println!("Semua API key dan login Google CanCut dihapus dari Windows Credential Manager");
+            println!("Semua API key dan login Google Cucut dihapus dari Windows Credential Manager");
         }
         "ekspor" => {
             let (Some(p), Some(o)) = (a.get(1), a.get(2)) else { anyhow::bail!("Sebutkan file proyek dan file hasil") };
@@ -87,11 +87,11 @@ fn cli(a: &[String]) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Tampilkan galat yang menghentikan CanCut, beserta tempat lognya.
+/// Tampilkan galat yang menghentikan Cucut, beserta tempat lognya.
 fn stopped(text: &str) -> ExitCode {
     let text = format!("{text}\n\nLog: {}\nLog ini hanya ada di komputer ini.", cancut::catatan::berkas(&store::data_dir()).display());
     #[cfg(windows)]
-    rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("CanCut").set_description(&text).show();
+    rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("Cucut").set_description(&text).show();
     eprintln!("Galat: {text}");
     ExitCode::FAILURE
 }
@@ -122,12 +122,12 @@ fn main() -> ExitCode {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| cancut::ui::launch(o))) {
         Ok(Ok(())) => ExitCode::SUCCESS,
         Ok(Err(e)) => {
-            // Galat dari persiapan CanCut sendiri bisa menyebut nama file proyek; galat lainnya soal jendela dan kartu grafis.
+            // Galat dari persiapan Cucut sendiri bisa menyebut nama file proyek; galat lainnya soal jendela dan kartu grafis.
             let why = if matches!(e, eframe::Error::AppCreation(_)) { "persiapan gagal, rincian tidak dicatat".into() } else { e.to_string() };
             cancut::catatan::catat(&format!("tidak bisa dibuka: {why}"));
-            stopped(&format!("CanCut tidak bisa dibuka.\n{e}\n\nCoba mulai ulang komputer dan perbarui driver kartu grafis."))
+            stopped(&format!("Cucut tidak bisa dibuka.\n{e}\n\nCoba mulai ulang komputer dan perbarui driver kartu grafis."))
         }
         // Rinciannya sudah dicatat saat panik terjadi.
-        Err(_) => stopped("CanCut berhenti mendadak karena galat di dalam program.\n\nProyek disimpan otomatis. Buka CanCut lagi untuk melanjutkan."),
+        Err(_) => stopped("Cucut berhenti mendadak karena galat di dalam program.\n\nProyek disimpan otomatis. Buka Cucut lagi untuk melanjutkan."),
     }
 }

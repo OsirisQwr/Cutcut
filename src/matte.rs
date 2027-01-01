@@ -20,7 +20,7 @@ fn input_size(w: u32, h: u32) -> (usize, usize) {
     (e(w), e(h))
 }
 fn load(w: usize, h: usize) -> Result<Plan> {
-    let p = model_path().ok_or_else(|| anyhow!("Model hapus latar tidak ditemukan. Pasang ulang CanCut."))?;
+    let p = model_path().ok_or_else(|| anyhow!("Model hapus latar tidak ditemukan. Pasang ulang Cucut."))?;
     tract_onnx::onnx()
         .model_for_path(p)
         .context("Model hapus latar rusak")?

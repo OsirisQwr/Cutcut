@@ -41,7 +41,7 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
 
 pub fn load_file(p: &Path) -> Result<Project> {
     let b = std::fs::read(p).with_context(|| format!("Tidak bisa membuka {}", p.display()))?;
-    serde_json::from_slice(&b).context("File proyek rusak atau bukan proyek CanCut")
+    serde_json::from_slice(&b).context("File proyek rusak atau bukan proyek Cucut")
 }
 
 #[derive(Clone, Debug)]
@@ -244,7 +244,7 @@ impl Store {
         Ok(p.id)
     }
 
-    /// Tandai proyek sebagai sedang dibuka. File ini terkunci selama CanCut hidup.
+    /// Tandai proyek sebagai sedang dibuka. File ini terkunci selama Cucut hidup.
     pub fn begin_session(&mut self, project: &str) -> Result<()> {
         self.end_session();
         let p = self.dir.join("sessions").join(format!("{}.lock", new_id()));
@@ -269,7 +269,7 @@ impl Store {
             if self.session.as_ref().is_some_and(|s| s.0 == p) {
                 continue;
             }
-            // Masih terkunci berarti CanCut lain sedang berjalan.
+            // Masih terkunci berarti Cucut lain sedang berjalan.
             let Ok(f) = File::options().read(true).write(true).open(&p) else { continue };
             if f.try_lock().is_err() {
                 continue;

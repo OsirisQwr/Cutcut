@@ -36,7 +36,7 @@ fn model(j: &Job, id: &str) -> Result<std::path::PathBuf> {
 }
 /// Dengarkan sebuah WAV 16 kHz; hasilnya JSON dari whisper.cpp.
 fn listen(l: &Library, wav: &Path, mp: &Path, lang: &str, extra: &[&str], length: f64, j: &Job) -> Result<String> {
-    let exe = crate::tools::program("whisper", "whisper-cli").ok_or_else(|| anyhow!("Mesin subtitle tidak ditemukan. Pasang ulang CanCut."))?;
+    let exe = crate::tools::program("whisper", "whisper-cli").ok_or_else(|| anyhow!("Mesin subtitle tidak ditemukan. Pasang ulang Cucut."))?;
     let base = l.dir.join(format!("dengar-{}", crate::store::new_id()));
     let threads = std::thread::available_parallelism().map_or(4, |n| (n.get() / 2).max(2));
     let mut c = Command::new(&exe);

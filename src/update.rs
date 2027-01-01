@@ -121,7 +121,7 @@ impl Place {
             Place::Folder(d) => Ok(Box::new(std::fs::File::open(d.join(file)).with_context(|| format!("{file} tidak ditemukan di folder pembaruan"))?)),
             Place::Web(u) => {
                 let a: ureq::Agent = ureq::Agent::config_builder()
-                    .user_agent(format!("CanCut/{VERSION}"))
+                    .user_agent(format!("Cucut/{VERSION}"))
                     .https_only(u.to_ascii_lowercase().starts_with("https://"))
                     .timeout_connect(Some(Duration::from_secs(15)))
                     .timeout_global(Some(limit))
@@ -142,7 +142,7 @@ pub struct Updater {
     pub address: String,
     pub key: Vec<u8>,
     pub current: String,
-    /// Folder unduhan milik CanCut sendiri.
+    /// Folder unduhan milik Cucut sendiri.
     pub dir: PathBuf,
 }
 impl Updater {
@@ -206,7 +206,7 @@ fn intact(p: &Path, r: &Release) -> bool {
     std::io::copy(&mut f, &mut h).is_ok() && hex(&h.finalize()) == r.sha256
 }
 
-/// Jalankan installer. Hasil `true` berarti CanCut harus menutup diri supaya filenya bisa diganti.
+/// Jalankan installer. Hasil `true` berarti Cucut harus menutup diri supaya filenya bisa diganti.
 pub fn install(p: &Path, r: &Release) -> Result<bool> {
     ensure!(intact(p, r), "File pembaruan berubah sejak diunduh. Cek pembaruan lagi.");
     crate::sistem::install(p)

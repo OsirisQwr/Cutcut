@@ -1,4 +1,4 @@
-//! Log crash di perangkat ini: `log/crash.log` di folder data CanCut. Tidak pernah dikirim ke mana pun,
+//! Log crash di perangkat ini: `log/crash.log` di folder data Cucut. Tidak pernah dikirim ke mana pun,
 //! dan tidak memuat isi proyek, nama file pengguna, maupun API key.
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -52,7 +52,7 @@ fn tulis(f: &Path, text: &str) -> std::io::Result<()> {
     }
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
-    let line = format!("[{}] CanCut {} {}-{}: {}\n", waktu(now), env!("CARGO_PKG_VERSION"), std::env::consts::OS, std::env::consts::ARCH, samarkan(text, &home));
+    let line = format!("[{}] Cucut {} {}-{}: {}\n", waktu(now), env!("CARGO_PKG_VERSION"), std::env::consts::OS, std::env::consts::ARCH, samarkan(text, &home));
     std::fs::OpenOptions::new().create(true).append(true).open(f)?.write_all(line.as_bytes())
 }
 /// Log bisa saja dibagikan saat meminta bantuan, jadi nama akun di lokasi file dibuang.
@@ -81,9 +81,9 @@ pub fn mati(code: Option<i32>) -> Option<String> {
         return None;
     }
     let text = match code {
-        0xC000_0135 => "File pendukung Windows tidak ditemukan (biasanya VCRUNTIME140.dll atau MSVCP140.dll). Pasang ulang CanCut dengan installer terbaru.".into(),
-        0xC000_0139 | 0xC000_007B => format!("File pendukung Windows tidak cocok atau rusak (kode 0x{code:08X}). Pasang ulang CanCut dengan installer terbaru."),
-        0xC000_001D => "Prosesor komputer ini tidak mendukung program pendamping CanCut (kode 0xC000001D).".into(),
+        0xC000_0135 => "File pendukung Windows tidak ditemukan (biasanya VCRUNTIME140.dll atau MSVCP140.dll). Pasang ulang Cucut dengan installer terbaru.".into(),
+        0xC000_0139 | 0xC000_007B => format!("File pendukung Windows tidak cocok atau rusak (kode 0x{code:08X}). Pasang ulang Cucut dengan installer terbaru."),
+        0xC000_001D => "Prosesor komputer ini tidak mendukung program pendamping Cucut (kode 0xC000001D).".into(),
         _ => format!("Program pendamping berhenti mendadak (kode 0x{code:08X})."),
     };
     catat(&format!("program pendamping: {text}"));

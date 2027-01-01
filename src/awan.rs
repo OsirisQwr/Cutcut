@@ -1,4 +1,4 @@
-//! Cloud: proyek beserta medianya di folder CanCut di Google Drive milik pengguna sendiri.
+//! Cloud: proyek beserta medianya di folder Cucut di Google Drive milik pengguna sendiri.
 //! Tidak ada yang diunggah tanpa diminta. Tiap file dikenali dari sidik SHA-256 isinya, jadi video
 //! yang sama tidak diunggah dua kali dan file yang rusak di jalan ditolak.
 use crate::akun::{Account, DRIVE, OFFLINE, escape, http};
@@ -351,8 +351,8 @@ impl Cloud {
         let mut b = vec![];
         self.call(stop, &|t| http(&url, Duration::from_secs(120)).get(&url).header("Authorization", format!("Bearer {t}")).call())?.into_body().into_reader().take(MANIFEST_MAX).read_to_end(&mut b).context("Unduhan terputus")?;
         ensure!(hex(&Sha256::digest(&b)) == r.sha256, "Proyek di cloud berubah saat diunduh. Coba lagi.");
-        let m: Manifest = serde_json::from_slice(&b).map_err(|_| anyhow!("Proyek ini dibuat versi CanCut yang lebih baru. Perbarui CanCut dulu."))?;
-        ensure!(m.cancut == 1, "Proyek ini dibuat versi CanCut yang lebih baru. Perbarui CanCut dulu.");
+        let m: Manifest = serde_json::from_slice(&b).map_err(|_| anyhow!("Proyek ini dibuat versi Cucut yang lebih baru. Perbarui Cucut dulu."))?;
+        ensure!(m.cancut == 1, "Proyek ini dibuat versi Cucut yang lebih baru. Perbarui Cucut dulu.");
         let id = &m.project.id;
         let safe = !id.is_empty() && id.len() < 100 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
         ensure!(safe && m.files.iter().all(|f| sha(&f.sha256)), "Proyek di cloud tidak valid");
@@ -695,8 +695,8 @@ fn pause(n: u32, stop: &dyn Fn() -> bool) -> Result<()> {
 fn refusal(st: u16, why: &str, text: &str) -> anyhow::Error {
     anyhow!(match (st, why) {
         (_, "storageQuotaExceeded") => "Ruang Google Drive Anda penuh. Kosongkan sebagian dulu.".into(),
-        (_, "insufficientPermissions" | "insufficientScopes") => format!("CanCut belum mendapat izin penyimpanan ({DRIVE}). Keluar, lalu masuk lagi dan centang izinnya."),
-        (_, "accessNotConfigured" | "SERVICE_DISABLED") => "Google Drive API belum diaktifkan di proyek Google Cloud milik CanCut.".into(),
+        (_, "insufficientPermissions" | "insufficientScopes") => format!("Cucut belum mendapat izin penyimpanan ({DRIVE}). Keluar, lalu masuk lagi dan centang izinnya."),
+        (_, "accessNotConfigured" | "SERVICE_DISABLED") => "Google Drive API belum diaktifkan di proyek Google Cloud milik Cucut.".into(),
         (401, _) => "Google menolak login ini. Keluar, lalu masuk lagi.".into(),
         (404, _) => "File tidak ada lagi di cloud. Muat ulang daftarnya.".into(),
         (429 | 500.., _) => "Google Drive sedang sibuk. Coba lagi nanti.".into(),

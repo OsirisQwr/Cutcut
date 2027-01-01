@@ -1,4 +1,4 @@
-//! Login dengan akun Google. Kata sandi tidak pernah lewat CanCut: pengguna masuk di browsernya sendiri.
+//! Login dengan akun Google. Kata sandi tidak pernah lewat Cucut: pengguna masuk di browsernya sendiri.
 //! Windows menerima jawabannya di 127.0.0.1 (PKCE); HP memakai kode di google.com/device, karena
 //! Google tidak lagi menerima cara 127.0.0.1 dari aplikasi Android.
 use crate::sistem::{self, PONSEL};
@@ -13,7 +13,7 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-/// Folder tersembunyi milik CanCut di Drive pengguna. File Drive lainnya tidak bisa dibaca dengan izin ini.
+/// Folder tersembunyi milik Cucut di Drive pengguna. File Drive lainnya tidak bisa dibaca dengan izin ini.
 pub const DRIVE: &str = "https://www.googleapis.com/auth/drive.appdata";
 const BROWSER_WAIT: Duration = Duration::from_secs(600);
 
@@ -46,7 +46,7 @@ impl Server {
     }
 }
 
-/// Pengenal CanCut di Google Cloud. Rahasianya tidak dianggap rahasia untuk aplikasi yang dipasang.
+/// Pengenal Cucut di Google Cloud. Rahasianya tidak dianggap rahasia untuk aplikasi yang dipasang.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Client {
     pub id: String,
@@ -59,7 +59,7 @@ impl Client {
         ensure!(!secret.is_empty() && secret.len() < 200 && !secret.contains(char::is_whitespace), "Client secret Google tidak valid");
         Ok(Client { id: id.into(), secret: secret.into() })
     }
-    /// Pengenal bawaan dari `assets/google.txt`; kosong bila pemilik CanCut belum mengisinya.
+    /// Pengenal bawaan dari `assets/google.txt`; kosong bila pemilik Cucut belum mengisinya.
     pub fn builtin() -> Option<Client> {
         Client::from_list(include_str!("../assets/google.txt"), if PONSEL { "hp" } else { "windows" })
     }
@@ -116,7 +116,7 @@ pub struct Account {
 
 pub(crate) fn http(url: &str, limit: Duration) -> ureq::Agent {
     ureq::Agent::config_builder()
-        .user_agent(format!("CanCut/{VERSION}"))
+        .user_agent(format!("Cucut/{VERSION}"))
         .https_only(url.starts_with("https://"))
         .http_status_as_error(false)
         // Unggahan memakai jawaban 308 sebagai "lanjutkan", bukan pengalihan.
@@ -162,7 +162,7 @@ fn query(target: &str, key: &str) -> Option<String> {
 }
 
 impl Account {
-    /// Akun CanCut yang sebenarnya di perangkat ini.
+    /// Akun Cucut yang sebenarnya di perangkat ini.
     pub fn new() -> Account {
         #[cfg(debug_assertions)]
         if let Some(base) = option_env!("CANCUT_UJI_GOOGLE").map(String::from).or_else(|| std::fs::read_to_string(crate::store::data_dir().join("uji-google.txt")).ok()) {
@@ -313,7 +313,7 @@ impl Account {
     fn accept(&self, v: &Value, stop: &dyn Fn() -> bool) -> Result<Profile> {
         let access = v["access_token"].as_str().context("Jawaban Google tidak lengkap")?;
         let refresh = v["refresh_token"].as_str().context("Google tidak memberi izin masuk yang bertahan. Coba login lagi.")?;
-        ensure!(v["scope"].as_str().unwrap_or("").split(' ').any(|s| s == DRIVE), "Izin penyimpanan CanCut belum dicentang di halaman Google. Login lagi dan centang izinnya.");
+        ensure!(v["scope"].as_str().unwrap_or("").split(' ').any(|s| s == DRIVE), "Izin penyimpanan Cucut belum dicentang di halaman Google. Login lagi dan centang izinnya.");
         let u = &self.server.userinfo;
         let mut r = http(u, Duration::from_secs(30)).get(u).header("Authorization", format!("Bearer {access}")).call().map_err(|e| anyhow!("{OFFLINE} ({e})"))?;
         ensure!(r.status() == 200, "Nama akun tidak bisa dibaca dari Google ({})", r.status().as_u16());
@@ -362,7 +362,7 @@ impl Account {
             s.access = None;
         }
     }
-    /// Hapus semua yang disimpan CanCut tentang akun ini.
+    /// Hapus semua yang disimpan Cucut tentang akun ini.
     pub fn forget(&self) -> Result<()> {
         self.logout()?;
         self.set_client(None)
@@ -397,11 +397,11 @@ fn answer(mut s: TcpStream, state: &str) -> Option<Result<String, String>> {
     // Halaman lain di komputer ini tidak bisa menyisipkan akunnya sendiri: tandanya harus cocok.
     let r = if query(target, "state").as_deref() == Some(state) { query(target, "code").map(Ok).or_else(|| query(target, "error").map(Err)) } else { None };
     let (status, title, text) = match &r {
-        Some(Ok(_)) => ("200 OK", "Tinggal selangkah lagi", "Kembali ke CanCut. Halaman ini boleh ditutup."),
-        Some(Err(_)) => ("200 OK", "Login dibatalkan", "Kembali ke CanCut untuk mencoba lagi."),
+        Some(Ok(_)) => ("200 OK", "Tinggal selangkah lagi", "Kembali ke Cucut. Halaman ini boleh ditutup."),
+        Some(Err(_)) => ("200 OK", "Login dibatalkan", "Kembali ke Cucut untuk mencoba lagi."),
         None => ("404 Not Found", "Halaman tidak ada", ""),
     };
-    let page = format!("<!doctype html><html lang=id><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>CanCut</title><body style=\"font:16px system-ui;background:#0b0c0e;color:#edeef0;display:grid;place-content:center;min-height:90vh;text-align:center\"><h1 style=\"font-size:24px\">{title}</h1><p>{text}</p>");
+    let page = format!("<!doctype html><html lang=id><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>Cucut</title><body style=\"font:16px system-ui;background:#0b0c0e;color:#edeef0;display:grid;place-content:center;min-height:90vh;text-align:center\"><h1 style=\"font-size:24px\">{title}</h1><p>{text}</p>");
     let _ = write!(s, "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n{page}", page.len());
     r
 }

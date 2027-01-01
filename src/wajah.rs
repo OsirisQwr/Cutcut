@@ -112,7 +112,7 @@ impl Finder {
     /// `w`,`h`: ukuran gambar yang akan diperiksa.
     pub fn new(w: u32, h: u32) -> Result<Finder> {
         let open = |file: &str, dims: &[usize]| -> Result<Plan> {
-            let p = crate::tools::find("models", file).ok_or_else(|| anyhow!("Model pengenal wajah tidak ditemukan. Pasang ulang CanCut."))?;
+            let p = crate::tools::find("models", file).ok_or_else(|| anyhow!("Model pengenal wajah tidak ditemukan. Pasang ulang Cucut."))?;
             tract_onnx::onnx().model_for_path(p).context("Model pengenal wajah rusak")?.with_input_fact(0, f32::fact(dims).into())?.into_optimized()?.into_runnable()
         };
         let _ = (w, h);

@@ -270,7 +270,7 @@ impl Client {
         Ok((t, Usage { input: v["usage"]["prompt_tokens"].as_u64().unwrap_or(0), output: v["usage"]["completion_tokens"].as_u64().unwrap_or(0) }))
     }
 
-    /// Lewat program resmi yang sudah login. CanCut tidak pernah membuka file login-nya.
+    /// Lewat program resmi yang sudah login. Cucut tidak pernah membuka file login-nya.
     fn cli(&self, system: &str, msgs: &[Message], cancel: &AtomicBool) -> Result<(String, Usage)> {
         let exe = cli_path(self.provider).ok_or_else(|| anyhow!("{} belum terpasang di komputer ini", self.provider.label()))?;
         // Folder kosong: CLI tidak punya file proyek apa pun untuk dibaca.

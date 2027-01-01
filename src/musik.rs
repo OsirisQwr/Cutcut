@@ -1,4 +1,4 @@
-//! Musik dan efek suara buatan CanCut sendiri: disusun oleh kode ini, jadi bebas dipakai.
+//! Musik dan efek suara buatan Cucut sendiri: disusun oleh kode ini, jadi bebas dipakai.
 use crate::model::SAMPLE_RATE;
 use std::f32::consts::TAU;
 

@@ -33,7 +33,7 @@ pub fn ffmpeg_dir() -> Option<PathBuf> {
 
 /// Perintah FFmpeg/FFprobe tanpa jendela konsol.
 pub fn tool(name: &str) -> Result<Command> {
-    let dir = ffmpeg_dir().ok_or_else(|| anyhow!("FFmpeg tidak ditemukan. Pasang ulang CanCut."))?;
+    let dir = ffmpeg_dir().ok_or_else(|| anyhow!("FFmpeg tidak ditemukan. Pasang ulang Cucut."))?;
     let mut c = Command::new(dir.join(program_file(name)));
     sistem::quiet(&mut c);
     c.stdin(Stdio::null());

@@ -119,7 +119,7 @@ pub fn fetch(h: &Hit, dir: &Path, cancel: &AtomicBool, progress: &dyn Fn(f32)) -
 /// Hasil pemeriksaan hak cipta satu suara di proyek.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Rights {
-    /// Buatan CanCut atau rekaman sendiri.
+    /// Buatan Cucut atau rekaman sendiri.
     Own,
     /// Bebas dipakai, tetapi pembuatnya harus disebut.
     Credit,
@@ -136,7 +136,7 @@ pub fn rights(m: &Media, own: &[&Path]) -> (Rights, String) {
     }
     let p = Path::new(&m.path);
     if own.iter().any(|d| p.starts_with(d)) {
-        return (Rights::Own, "Dibuat atau direkam di CanCut".into());
+        return (Rights::Own, "Dibuat atau direkam di Cucut".into());
     }
     let tags = tags(p);
     let get = |k: &str| tags.iter().find(|t| t.0.eq_ignore_ascii_case(k)).map(|t| t.1.clone()).filter(|v| !v.trim().is_empty());

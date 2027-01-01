@@ -1,5 +1,5 @@
 //! Klip olahan yang disimpan sebagai file baru: dibalik, gerak lambat halus, tanpa kedip, dan gambar diam.
-//! File asli hanya dibaca. Hasilnya ada di folder data CanCut karena proyek bergantung padanya.
+//! File asli hanya dibaca. Hasilnya ada di folder data Cucut karena proyek bergantung padanya.
 use crate::media::{Library, probe, run_stream, tool, video_filter};
 use crate::model::*;
 use anyhow::{Result, anyhow, bail};
@@ -170,7 +170,7 @@ pub fn wav(p: &Path, it: impl Iterator<Item = [f32; 2]>, n: usize) -> Result<()>
     Ok(())
 }
 
-/// Musik atau efek suara buatan CanCut, dibuat saat pertama dipakai.
+/// Musik atau efek suara buatan Cucut, dibuat saat pertama dipakai.
 pub fn sound(dir: &Path, id: &str, title: &str, make: impl FnOnce() -> Vec<[f32; 2]>) -> Result<Media> {
     let dir = dir.join("suara");
     std::fs::create_dir_all(&dir)?;
