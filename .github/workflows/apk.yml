@@ -4,7 +4,7 @@ name: Buat APK
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 env:
   RUSTUP_TOOLCHAIN: 1.101.0
   GH_TOKEN: ${{ github.token }}
@@ -52,30 +52,34 @@ jobs:
           echo "CANCUT_SDK=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "CANCUT_JDK=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
 
-      # Pakai kunci sendiri bila secret-nya ada; kalau tidak, buat kunci sementara.
+      # Kunci harus selalu sama, jadi build dihentikan bila secret belum diisi.
       - name: Kunci tanda tangan
         env:
           ANDROID_P12: ${{ secrets.ANDROID_P12 }}
           ANDROID_SANDI: ${{ secrets.ANDROID_SANDI }}
+          KUNCI_RILIS: ${{ secrets.KUNCI_RILIS }}
         run: |
-          mkdir -p rahasia
-          if [ -n "$ANDROID_P12" ] && [ -n "$ANDROID_SANDI" ]; then
-            printf '%s' "$ANDROID_P12" | base64 -d > rahasia/android.p12
-            printf '%s' "$ANDROID_SANDI" > rahasia/android-sandi.txt
-          else
-            echo "::warning::Memakai kunci sementara. APK berikutnya tidak bisa menimpa yang ini."
-            printf '%s' "$(openssl rand -hex 24)" > rahasia/android-sandi.txt
-            "$CANCUT_JDK/bin/keytool" -genkeypair -keystore rahasia/android.p12 -storetype PKCS12 \
-              -storepass:file rahasia/android-sandi.txt -alias cancut \
-              -keyalg RSA -keysize 3072 -validity 18250 -dname "CN=CanCut"
+          if [ -z "$ANDROID_P12" ] || [ -z "$ANDROID_SANDI" ] || [ -z "$KUNCI_RILIS" ]; then
+            echo "::error::Isi secret ANDROID_P12, ANDROID_SANDI, dan KUNCI_RILIS dulu."
+            exit 1
           fi
+          mkdir -p rahasia
+          printf '%s' "$ANDROID_P12" | base64 -d > rahasia/android.p12
+          printf '%s' "$ANDROID_SANDI" > rahasia/android-sandi.txt
+          printf '%s' "$KUNCI_RILIS" > rahasia/kunci-rilis.txt
 
-      - name: Buat APK
-        run: python android/buat.py --tanpa-daftar
+      - name: Buat APK dan daftar versi
+        run: python android/buat.py
+
+      - name: Terbitkan rilis
+        run: |
+          VERSI=$(python -c 'import re; print(re.search(r"^version = \"(.+?)\"", open("Cargo.toml", encoding="utf8").read(), re.M)[1])')
+          gh release create "v$VERSI" dist/Cucut-*.apk dist/pembaruan-android.json \
+            -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Cucut $VERSI" --notes-file installer/catatan-rilis.txt --latest
 
       - uses: actions/upload-artifact@v7
         with:
-          name: CanCut-apk
-          path: dist/CanCut-*.apk
+          name: Cucut-apk
+          path: dist/Cucut-*.apk
           compression-level: 0
           if-no-files-found: error
