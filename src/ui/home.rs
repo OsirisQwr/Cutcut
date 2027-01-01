@@ -274,7 +274,7 @@ impl App {
         egui::Panel::top("beranda-atas").exact_size(64.0).show_separator_line(false).frame(frame).show(ui, |ui| {
             ui.horizontal_centered(|ui| {
                 ui.add(egui::Image::new((self.logo.id(), vec2(24.0, 24.0))));
-                ui.label(bold("CanCut").size(16.0));
+                ui.label(bold("Cucut").size(16.0));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     self.gear(ui);
                     self.update_pill(ui);

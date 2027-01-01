@@ -1,6 +1,6 @@
 //! Tata letak HP: pemutar di atas, timeline dengan garis putar di tengah, dan deretan alat di dasar layar.
 //! Panelnya sama dengan versi Windows; hanya susunannya yang berbeda.
-use super::theme::{bold, card, icon_btn, pal};
+use super::theme::{backdrop, bold, bounce, card, frost, icon_btn, lens, pal, tokens};
 use super::{App, Side, Tab, Want};
 use crate::commands::{ClipPatch, Command, Edge};
 use crate::derive::Kind;
@@ -89,14 +89,14 @@ impl App {
     pub(crate) fn phone(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
         let all = ui.max_rect();
-        ui.painter().rect_filled(all, 0, c.bg);
+        backdrop(ui.painter(), all, tokens(ui.ctx()));
         touch(ui);
         let typing = ui.ctx().egui_wants_keyboard_input();
-        egui::Panel::top("hp-atas").exact_size(50.0).show_separator_line(false).frame(egui::Frame::new().fill(c.bg).inner_margin(egui::Margin::symmetric(8, 4))).show(ui, |ui| self.phone_bar(ui));
+        egui::Panel::top("hp-atas").exact_size(50.0).show_separator_line(false).frame(egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 4))).show(ui, |ui| self.phone_bar(ui));
         // Saat mengetik, papan ketik sudah memakan separuh layar.
         let cramped = typing && all.height() < 560.0;
         if !cramped {
-            egui::Panel::bottom("hp-tab").exact_size(if all.height() < 480.0 { 56.0 } else { 70.0 }).show_separator_line(false).frame(egui::Frame::new().fill(c.panel)).show(ui, |ui| self.phone_tools(ui));
+            egui::Panel::bottom("hp-tab").exact_size(if all.height() < 480.0 { 56.0 } else { 70.0 }).show_separator_line(false).frame(egui::Frame::new()).show(ui, |ui| self.phone_tools(ui));
         }
         let rest = ui.available_rect_before_wrap();
         if rest.width() > rest.height() * 1.25 && !cramped {
@@ -147,7 +147,12 @@ impl App {
                 self.sheet = if self.sheet == Some(Sheet::Search) { None } else { Some(Sheet::Search) };
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new(bold("Ekspor").size(15.0).color(c.on_accent)).fill(c.accent).corner_radius(8).min_size(vec2(70.0, 34.0))).clicked() {
+                let (r, resp) = ui.allocate_exact_size(vec2(78.0, 36.0), Sense::click());
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Ekspor"));
+                let k = bounce(ui.ctx(), resp.id, resp.is_pointer_button_down_on());
+                lens(ui.painter(), Rect::from_center_size(r.center(), r.size() * k), 18, c.accent.gamma_multiply(0.9));
+                ui.painter().text(r.center(), Align2::CENTER_CENTER, "Ekspor", FontId::new(15.0 * k, FontFamily::Name("bold".into())), c.on_accent);
+                if resp.clicked() {
                     self.open_export();
                 }
                 let now = SIZES.iter().find(|s| s.0 == self.export.short).map_or("1080p", |s| s.1);
@@ -218,8 +223,11 @@ impl App {
             });
         });
         let play = self.player.playing();
-        let b = egui::Button::new(RichText::new(if play { ic::PAUSE } else { ic::PLAY }).size(23.0)).fill(Color32::TRANSPARENT);
-        let r = ui.place(Rect::from_center_size(bar.center(), vec2(56.0, 38.0)), b);
+        let home = Rect::from_center_size(bar.center(), vec2(56.0, 38.0));
+        let r = ui.interact(home, egui::Id::unique("putar"), Sense::click());
+        let k = bounce(ui.ctx(), r.id, r.is_pointer_button_down_on());
+        lens(ui.painter(), Rect::from_center_size(home.center(), home.size() * k), 19, frost(ui.ctx()));
+        ui.painter().text(home.center(), Align2::CENTER_CENTER, if play { ic::PAUSE } else { ic::PLAY }, FontId::proportional(23.0 * k), c.text);
         r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, if play { "Jeda" } else { "Putar" }));
         if r.clicked() {
             self.toggle_play();
@@ -235,8 +243,9 @@ impl App {
         let r = Rect::from_center_size(all.left_bottom() + vec2(32.0, -32.0), vec2(44.0, 44.0));
         let resp = ui.interact(r, egui::Id::unique("asisten"), Sense::click());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Buka Agent AI"));
-        ui.painter().circle(r.center(), 21.0, c.raised, egui::Stroke::new(1.0, c.line));
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, ic::SPARKLE, FontId::proportional(22.0), c.accent);
+        let k = bounce(ui.ctx(), resp.id, resp.is_pointer_button_down_on());
+        lens(ui.painter(), Rect::from_center_size(r.center(), r.size() * k), 22, frost(ui.ctx()));
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, ic::SPARKLE, FontId::proportional(22.0 * k), c.accent);
         if resp.clicked() {
             (self.tab, self.sheet) = (Tab::Agent, Some(Sheet::Tools));
         }
@@ -312,7 +321,7 @@ impl App {
     /// Deretan alat di dasar layar: alat utama, atau alat klip selama ada klip yang dipilih.
     fn phone_tools(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
-        ui.painter().hline(ui.max_rect().x_range(), ui.max_rect().top(), egui::Stroke::new(1.0, c.line));
+        lens(ui.painter(), ui.max_rect().shrink2(vec2(6.0, 4.0)), 28, frost(ui.ctx()));
         let own = !self.selection.is_empty() && !matches!(self.sheet, Some(Sheet::Tools | Sheet::Ratio | Sheet::Search));
         let items = if own { self.clip_tools() } else { ROOT.to_vec() };
         let own = own && !items.is_empty();
@@ -330,6 +339,7 @@ impl App {
                     (self.multi, self.sheet, self.pick) = (false, None, super::Pick::None);
                 }
             }
+            ui.shrink_clip_rect(ui.available_rect_before_wrap().shrink2(vec2(10.0, 0.0)));
             egui::ScrollArea::horizontal().id_salt(("hp-alat", own)).auto_shrink([false, true]).scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
                 ui.horizontal_top(|ui| {
                     ui.spacing_mut().item_spacing.x = 0.0;
@@ -353,10 +363,14 @@ impl App {
                         };
                         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, on, name.clone()));
                         let col = if on { c.accent } else { c.text };
-                        if resp.is_pointer_button_down_on() || resp.has_focus() {
-                            ui.painter().rect_filled(r.shrink2(vec2(3.0, 5.0)), 8, c.raised);
+                        let down = resp.is_pointer_button_down_on();
+                        let k = bounce(ui.ctx(), resp.id, down);
+                        if on || down || resp.has_focus() || (k - 1.0).abs() > 0.004 {
+                            // Gelembung melar ke samping ketika ditekan, seperti tetesan.
+                            let size = r.shrink2(vec2(3.0, 8.0)).size();
+                            lens(ui.painter(), Rect::from_center_size(r.center(), vec2(size.x * (2.0 - k), size.y * k)), 20, frost(ui.ctx()));
                         }
-                        ui.painter().text(r.center() - vec2(0.0, 11.0), Align2::CENTER_CENTER, icon, FontId::proportional(24.0), col);
+                        ui.painter().text(r.center() - vec2(0.0, 11.0), Align2::CENTER_CENTER, icon, FontId::proportional(24.0 * k), col);
                         ui.painter().text(r.center() + vec2(0.0, 14.0), Align2::CENTER_CENTER, label, f, col);
                         if act == Do::Tab(Tab::Agent) {
                             // Tanda "AI" kecil di sudut ikon.

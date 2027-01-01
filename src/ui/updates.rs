@@ -1,5 +1,5 @@
 //! Pembaruan otomatis di layar: cek dan unduh di latar, lalu tawarkan pemasangan.
-//! CanCut Windows dan HP memperbarui dirinya masing-masing dari alamat yang sama.
+//! Cucut Windows dan HP memperbarui dirinya masing-masing dari alamat yang sama.
 use super::theme::{bold, fit, modal, pal};
 use super::{App, Msg};
 use crate::sistem::PONSEL;
@@ -26,10 +26,13 @@ pub(crate) struct Updates {
     pub open: bool,
     key: Vec<u8>,
     next: Instant,
+    /// Alamat yang terakhir dijadwalkan untuk dicek di latar (HP).
+    #[cfg(target_os = "android")]
+    scheduled: Option<String>,
 }
 impl Updates {
     pub fn new(key: Vec<u8>) -> Updates {
-        Updates { stage: Stage::Idle, open: false, key, next: Instant::now() }
+        Updates { stage: Stage::Idle, open: false, key, next: Instant::now(), #[cfg(target_os = "android")] scheduled: None }
     }
 }
 
@@ -40,6 +43,14 @@ impl App {
     }
     /// Dipanggil tiap frame; bekerja hanya saat waktunya tiba dan ada tempat untuk bertanya.
     pub(crate) fn auto_update(&mut self) {
+        #[cfg(target_os = "android")]
+        {
+            let a = if self.settings.auto_update { self.update_address() } else { String::new() };
+            if self.updates.scheduled.as_ref() != Some(&a) {
+                crate::sistem::schedule_updates(&a);
+                self.updates.scheduled = Some(a);
+            }
+        }
         if self.settings.auto_update && Instant::now() >= self.updates.next && !self.update_address().is_empty() {
             self.check_update();
         }
@@ -59,7 +70,7 @@ impl App {
                     return Ok(None);
                 };
                 let _ = tx.send(Msg::Updating(r.version.clone()));
-                let job = lib.track_job(format!("Mengunduh CanCut {}", r.version));
+                let job = lib.track_job(format!("Mengunduh Cucut {}", r.version));
                 lib.ping();
                 let f = u.fetch(&r, &|| job.cancelled(), &|p| job.set(p));
                 job.finished.store(true, Done);
@@ -69,7 +80,7 @@ impl App {
             lib.ping();
         });
     }
-    /// Versi yang sudah diunduh dipasang saat CanCut ditutup, kecuali pembaruan otomatis dimatikan
+    /// Versi yang sudah diunduh dipasang saat Cucut ditutup, kecuali pembaruan otomatis dimatikan
     /// atau pemasangannya baru saja dimulai dari tombol.
     pub(crate) fn update_on_exit(&mut self) {
         if let (Stage::Ready(r, p), true) = (&self.updates.stage, self.settings.auto_update) {
@@ -81,7 +92,9 @@ impl App {
         self.updates.stage = match r {
             Ok(Some((r, p))) => {
                 // Di HP langsung ditawarkan, kecuali sedang mengedit.
-                self.updates.open |= PONSEL && !self.in_project;
+                self.updates.open |= PONSEL;
+                #[cfg(target_os = "android")]
+                crate::sistem::notify_update(&r.version);
                 Stage::Ready(r, p)
             }
             Ok(None) => Stage::Latest,
@@ -119,15 +132,15 @@ impl App {
                 self.check_update();
             }
         });
-        if ui.checkbox(&mut self.settings.auto_update, if PONSEL { "Cek dan unduh versi baru otomatis" } else { "Perbarui otomatis (dipasang saat CanCut ditutup)" }).changed() {
+        if ui.checkbox(&mut self.settings.auto_update, if PONSEL { "Cek dan unduh versi baru otomatis" } else { "Perbarui otomatis (dipasang saat Cucut ditutup)" }).changed() {
             self.save_settings();
         }
         let (t, col) = match &self.updates.stage {
-            _ if self.update_address().is_empty() => ("Belum aktif: isi alamat tempat versi baru CanCut disimpan.".into(), c.dim),
+            _ if self.update_address().is_empty() => ("Belum aktif: isi alamat tempat versi baru Cucut disimpan.".into(), c.dim),
             Stage::Idle => ("Belum dicek.".into(), c.dim),
             Stage::Checking => ("Mengecek versi baru…".into(), c.dim),
             Stage::Downloading(v) => (format!("Mengunduh versi {v}…"), c.dim),
-            Stage::Latest => (format!("CanCut {VERSION} adalah versi terbaru."), c.ok),
+            Stage::Latest => (format!("Cucut {VERSION} adalah versi terbaru."), c.ok),
             Stage::Failed(e) => (e.clone(), c.danger),
             Stage::Ready(r, _) => (format!("Versi {} sudah diunduh.", r.version), c.ok),
         };
@@ -148,14 +161,14 @@ impl App {
         let mut go = false;
         let m = modal(ctx, "pembaruan").show(ctx, |ui| {
             fit(ui, 440.0);
-            ui.heading(format!("CanCut {} siap dipasang", r.version));
+            ui.heading(format!("Cucut {} siap dipasang", r.version));
             ui.label(RichText::new(format!("Versi sekarang {VERSION}. Proyek dan pengaturan tetap tersimpan.")).color(c.dim));
             if !r.notes.is_empty() {
                 ui.add_space(4.0);
                 egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| ui.label(&r.notes));
             }
             if !PONSEL && self.settings.auto_update {
-                ui.label(RichText::new("Bila memilih Nanti, versi ini dipasang saat CanCut ditutup.").color(c.dim).small());
+                ui.label(RichText::new("Bila memilih Nanti, versi ini dipasang saat Cucut ditutup.").color(c.dim).small());
             }
             ui.add_space(8.0);
             ui.horizontal(|ui| {
@@ -181,7 +194,7 @@ impl App {
                     self.updates.stage = Stage::Idle;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
-                Ok(false) => self.say(if PONSEL { "CanCut menutup sebentar saat versi baru dipasang, lalu bisa dibuka lagi. Bila Android bertanya, setujui pemasangannya." } else { "Installer dibuka. Ikuti langkahnya untuk memasang versi baru." }),
+                Ok(false) => self.say(if PONSEL { "Cucut menutup sebentar saat versi baru dipasang, lalu bisa dibuka lagi. Bila Android bertanya, setujui pemasangannya." } else { "Installer dibuka. Ikuti langkahnya untuk memasang versi baru." }),
                 Err(e) => {
                     if !path.exists() {
                         self.updates.stage = Stage::Idle;

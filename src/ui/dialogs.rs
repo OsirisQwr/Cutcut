@@ -332,7 +332,7 @@ impl App {
                         self.settings.export_dir = x.path.parent().map(|p| p.display().to_string()).unwrap_or_default();
                         let _ = self.store.save_settings(&self.settings);
                     }
-                    ui.add(egui::Label::new(if crate::sistem::PONSEL { "Galeri dan folder Download/CanCut".into() } else { x.path.display().to_string() }).truncate());
+                    ui.add(egui::Label::new(if crate::sistem::PONSEL { "Galeri dan folder Download/Cucut".into() } else { x.path.display().to_string() }).truncate());
                 });
             });
             if !x.custom || before != (x.short, x.fps, x.codec) {
@@ -461,14 +461,14 @@ impl App {
                     for e in std::fs::read_dir(&self.lib.dir).into_iter().flatten().flatten() {
                         n += std::fs::remove_file(e.path()).is_ok() as u32;
                     }
-                    self.say(format!("{n} file sementara dihapus. Mulai ulang CanCut sebelum membuka proyek."));
+                    self.say(format!("{n} file sementara dihapus. Mulai ulang Cucut sebelum membuka proyek."));
                 }
             });
             if self.in_project
                 && ui.button("Simpan salinan proyek…").clicked()
             {
                 match serde_json::to_vec_pretty(&*self.p) {
-                    Ok(b) => self.save_small(&format!("{}.cancut", self.p.name), "Proyek CanCut", "cancut", &b),
+                    Ok(b) => self.save_small(&format!("{}.cancut", self.p.name), "Proyek Cucut", "cancut", &b),
                     Err(e) => self.fail(format!("{e:#}")),
                 }
             }
@@ -491,7 +491,7 @@ impl App {
             ui.separator();
             }
             ui.horizontal(|ui| {
-                ui.label(RichText::new(format!("CanCut {}", env!("CARGO_PKG_VERSION"))).color(c.dim));
+                ui.label(RichText::new(format!("Cucut {}", env!("CARGO_PKG_VERSION"))).color(c.dim));
                 if ui.button("Lisensi komponen").clicked() {
                     self.show_licenses = true;
                 }

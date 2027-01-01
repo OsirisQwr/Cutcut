@@ -333,7 +333,7 @@ impl App {
         ui.spacing_mut().item_spacing = vec2(S8, S8);
         ui.horizontal(|ui| {
             ui.add(egui::Image::new((self.logo.id(), vec2(S24, S24))));
-            ui.label(bold("CanCut").size(16.0));
+            ui.label(bold("Cucut").size(16.0));
         });
         ui.add_space(S16);
         let at = self.awan.shelf;

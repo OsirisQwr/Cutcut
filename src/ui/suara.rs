@@ -167,7 +167,7 @@ impl App {
 
     pub(super) fn music_library(&mut self, ui: &mut egui::Ui) {
         let c = pal(ui.ctx());
-        ui.label(RichText::new("Musik buatan CanCut sendiri: bebas dipakai di video apa pun, tanpa menyebut pembuat.").color(c.dim).small());
+        ui.label(RichText::new("Musik buatan Cucut sendiri: bebas dipakai di video apa pun, tanpa menyebut pembuat.").color(c.dim).small());
         let q = self.search_box(ui);
         if q.is_empty() {
             Self::chips(ui, &Mood::ALL.map(Mood::label), &mut self.sounds.mood);
@@ -175,7 +175,7 @@ impl App {
         let mood = Mood::ALL[self.sounds.mood];
         egui::ScrollArea::vertical().id_salt(("musik", self.sounds.mood)).auto_shrink(false).show(ui, |ui| {
             for s in Song::all().into_iter().filter(|s| if q.is_empty() { s.mood == mood } else { format!("{} {}", s.name(), s.mood.label()).to_lowercase().contains(&q) }) {
-                self.sound_row(ui, &s.id(), s.name(), &format!("{} · {:.0} BPM · {}", s.mood.label(), s.bpm(), clock(ticks(s.seconds() as f64))), "Musik buatan CanCut", || song(s));
+                self.sound_row(ui, &s.id(), s.name(), &format!("{} · {:.0} BPM · {}", s.mood.label(), s.bpm(), clock(ticks(s.seconds() as f64))), "Musik buatan Cucut", || song(s));
             }
         });
     }
@@ -187,7 +187,7 @@ impl App {
         let g = self.sounds.group;
         egui::ScrollArea::vertical().id_salt(("efek-suara", g)).auto_shrink(false).show(ui, |ui| {
             for (i, x) in SFX.iter().enumerate().filter(|(_, x)| if q.is_empty() { x.group == g } else { format!("{} {}", x.name, SFX_GROUPS[x.group]).to_lowercase().contains(&q) }) {
-                self.sound_row(ui, &format!("efek{i}"), x.name, &format!("{} · {:.1} dtk", SFX_GROUPS[x.group], x.seconds()), "Efek suara buatan CanCut", || effect(i));
+                self.sound_row(ui, &format!("efek{i}"), x.name, &format!("{} · {:.1} dtk", SFX_GROUPS[x.group], x.seconds()), "Efek suara buatan Cucut", || effect(i));
             }
         });
     }

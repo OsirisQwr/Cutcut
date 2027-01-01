@@ -90,7 +90,7 @@ impl App {
                 (_, Some(false)) => (format!("{name} belum login. Buka {name}, login, lalu pilih lagi di sini."), c.danger),
             };
             ui.label(RichText::new(t).color(col));
-            ui.label(RichText::new("CanCut menjalankan program resminya. Data login tidak dibaca atau disalin.").color(c.dim).small());
+            ui.label(RichText::new("Cucut menjalankan program resminya. Data login tidak dibaca atau disalin.").color(c.dim).small());
             return;
         }
         if p == Provider::Local {

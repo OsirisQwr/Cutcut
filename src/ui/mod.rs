@@ -1,4 +1,4 @@
-//! Tampilan CanCut.
+//! Tampilan Cucut.
 mod agent_panel;
 mod awal;
 mod cards;
@@ -609,7 +609,7 @@ impl App {
             Want::Media => ("Pilih video, audio, atau gambar", "Media", MEDIA),
             Want::Relink(_) => ("Pilih file pengganti", "Media", MEDIA),
             Want::Lut(_) => ("Pilih LUT", "LUT", &["cube"][..]),
-            Want::Project => ("Buka file proyek", "Proyek CanCut", &["cancut", "json"][..]),
+            Want::Project => ("Buka file proyek", "Proyek Cucut", &["cancut", "json"][..]),
             Want::Start(Start::Photo) => ("Pilih foto", "Foto", PHOTO),
             Want::Start(_) => ("Pilih video atau gambar", "Media", MEDIA),
             Want::Client => ("Pilih file JSON dari Google Cloud", "File JSON", &["json"][..]),
@@ -970,7 +970,7 @@ impl App {
         }
         ui.horizontal_centered(|ui| {
             ui.add(egui::Image::new((self.logo.id(), vec2(26.0, 26.0))));
-            ui.label(bold("CanCut").size(15.0));
+            ui.label(bold("Cucut").size(15.0));
             ui.menu_button(format!("Menu {}", ic::CARET_DOWN), |ui| {
                 let go = |ui: &mut egui::Ui, l: &str, key: &str| {
                     let r = ui.add(egui::Button::new(l).shortcut_text(key)).clicked();
@@ -1113,7 +1113,7 @@ impl App {
         modal(ctx, "pulihkan").show(ctx, |ui| {
             theme::fit(ui, 420.0);
             ui.heading("Pulihkan proyek?");
-            ui.label(format!("CanCut terakhir kali berhenti mendadak. Proyek \"{}\" ({} klip) masih tersimpan.", p.name, p.clips().count()));
+            ui.label(format!("Cucut terakhir kali berhenti mendadak. Proyek \"{}\" ({} klip) masih tersimpan.", p.name, p.clips().count()));
             ui.add_space(8.0);
             let older = self.store.history(&id).into_iter().next();
             ui.horizontal(|ui| {
@@ -1253,14 +1253,14 @@ pub(crate) fn timecode(t: Ticks, fps: u32) -> String {
 
 pub fn launch(o: Options) -> eframe::Result {
     let mut native = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_title("CanCut").with_inner_size([1360.0, 820.0]).with_min_inner_size([1040.0, 640.0]).with_icon(logo()).with_drag_and_drop(true),
+        viewport: egui::ViewportBuilder::default().with_title("Cucut").with_inner_size([1360.0, 820.0]).with_min_inner_size([1040.0, 640.0]).with_icon(logo()).with_drag_and_drop(true),
         ..Default::default()
     };
     crate::compositor::fit_window(&mut native);
-    eframe::run_native("CanCut", native, Box::new(|cc| Ok(Box::new(App::new(cc, o)?))))
+    eframe::run_native("Cucut", native, Box::new(|cc| Ok(Box::new(App::new(cc, o)?))))
 }
 
-/// Logo CanCut milik pengguna.
+/// Logo Cucut milik pengguna.
 fn logo() -> egui::IconData {
     let i = image::load_from_memory(include_bytes!("../../assets/logo.png")).expect("logo tertanam rusak").into_rgba8();
     egui::IconData { width: i.width(), height: i.height(), rgba: i.into_raw() }

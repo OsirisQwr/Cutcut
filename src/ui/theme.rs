@@ -106,6 +106,7 @@ pub fn glass(p: &egui::Painter, r: egui::Rect, radius: u8, t: Tokens, lift: f32)
         let shadow = egui::Shadow { offset: [0, 8], blur: 24, spread: 0, color: Color32::from_black_alpha((48.0 * lift) as u8) };
         p.add(shadow.as_shape(r, radius));
     }
+    let radius = radius.max(22);
     p.rect_filled(r, radius, t.surface_raised);
     if lift > 0.0 {
         p.rect_filled(r, radius, t.surface_raised.gamma_multiply(0.6 * lift));
@@ -114,6 +115,46 @@ pub fn glass(p: &egui::Painter, r: egui::Rect, radius: u8, t: Tokens, lift: f32)
     p.rect_stroke(r, radius, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
     let shine = Color32::from_white_alpha(if p.ctx().theme() == Theme::Dark { 24 } else { 200 });
     p.hline(r.x_range().shrink(f32::from(radius)), r.top() + 1.0, Stroke::new(1.0, shine));
+}
+
+/// Pegas teredam: mengecil saat ditekan, lalu memantul melewati ukuran asal saat dilepas.
+pub fn bounce(ctx: &egui::Context, id: egui::Id, down: bool) -> f32 {
+    let dt = ctx.input(|i| i.stable_dt).min(1.0 / 30.0) / 4.0;
+    let target = if down { 0.86 } else { 1.0 };
+    let (x, moving) = ctx.data_mut(|d| {
+        let s = d.get_temp_mut_or(id.with("pegas"), (1.0_f32, 0.0_f32));
+        for _ in 0..4 {
+            s.1 += ((target - s.0) * 520.0 - s.1 * 16.0) * dt;
+            s.0 += s.1 * dt;
+        }
+        let moving = (s.0 - target).abs() > 0.001 || s.1.abs() > 0.01;
+        if !moving {
+            *s = (target, 0.0);
+        }
+        (s.0, moving)
+    });
+    if moving {
+        ctx.request_repaint();
+    }
+    x
+}
+
+/// Lensa kaca cair: bayangan, isi bening berwarna `tint`, pantulan di paruh atas, dan tepi terang.
+pub fn lens(p: &egui::Painter, r: egui::Rect, radius: u8, tint: Color32) {
+    let dark = p.ctx().theme() == Theme::Dark;
+    let white = |a: u8| Color32::from_white_alpha(a);
+    let shadow = egui::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if dark { 70 } else { 30 }) };
+    p.add(shadow.as_shape(r, radius));
+    p.rect_filled(r, radius, tint);
+    let top = egui::Rect::from_min_max(r.min, egui::pos2(r.right(), r.top() + r.height() * 0.46)).shrink2(egui::vec2(3.0, 2.0));
+    p.rect_filled(top, radius.saturating_sub(3), white(if dark { 10 } else { 70 }));
+    p.rect_stroke(r, radius, Stroke::new(1.0, white(if dark { 46 } else { 210 })), egui::StrokeKind::Inside);
+    p.hline(r.x_range().shrink(f32::from(radius).min(r.width() * 0.4)), r.top() + 1.0, Stroke::new(1.0, white(if dark { 90 } else { 255 })));
+}
+
+/// Isi lensa yang netral, mengikuti tema.
+pub fn frost(ctx: &egui::Context) -> Color32 {
+    Color32::from_white_alpha(if ctx.theme() == Theme::Dark { 18 } else { 120 })
 }
 
 /// Latar di balik kaca: dua pendar aksen yang lembut. Diam, agar tidak terus menggambar ulang.
@@ -196,12 +237,12 @@ pub fn setup(ctx: &egui::Context) {
             v.hyperlink_color = p.accent;
             v.selection.bg_fill = p.accent.gamma_multiply(if theme == Theme::Dark { 0.45 } else { 0.28 });
             v.selection.stroke = Stroke::new(1.0, p.accent);
-            v.window_corner_radius = CornerRadius::same(12);
+            v.window_corner_radius = CornerRadius::same(24);
             let w = &mut v.widgets;
             for (x, fill) in [(&mut w.noninteractive, p.panel), (&mut w.inactive, p.raised), (&mut w.hovered, p.hover), (&mut w.active, p.hover), (&mut w.open, p.hover)] {
                 x.bg_fill = fill;
                 x.weak_bg_fill = fill;
-                x.corner_radius = CornerRadius::same(6);
+                x.corner_radius = CornerRadius::same(14);
                 x.bg_stroke = Stroke::NONE;
                 x.fg_stroke = Stroke::new(1.0, p.text);
                 x.expansion = 0.0;
@@ -218,7 +259,7 @@ pub fn setup(ctx: &egui::Context) {
 
 /// Dialog di tengah layar dengan jarak tepi yang lega.
 pub fn modal(ctx: &egui::Context, id: &str) -> egui::Modal {
-    egui::Modal::new(egui::Id::unique(id)).frame(egui::Frame::popup(&ctx.global_style()).inner_margin(20).corner_radius(12))
+    egui::Modal::new(egui::Id::unique(id)).frame(egui::Frame::popup(&ctx.global_style()).inner_margin(20).corner_radius(24))
 }
 
 /// Lebar dialog, tidak pernah melebihi layar HP.
@@ -235,7 +276,7 @@ pub fn wide(ui: &mut egui::Ui, on: bool, text: &str) -> bool {
 
 /// Panel bersudut bulat dengan celah tipis di sekelilingnya.
 pub fn card(c: &Palette, inner: i8) -> egui::Frame {
-    egui::Frame::new().fill(c.panel).corner_radius(8).outer_margin(2).inner_margin(inner)
+    egui::Frame::new().fill(c.panel).corner_radius(20).outer_margin(2).inner_margin(inner)
 }
 
 /// Deretan tab teks dengan garis bawah pada yang aktif. Mengembalikan benar bila pilihan berubah.
@@ -296,6 +337,11 @@ pub fn finger(ui: &egui::Ui) -> egui::Vec2 {
 pub fn icon_btn(ui: &mut egui::Ui, on: bool, icon: &str, name: &str, tip: &str) -> bool {
     let r = ui.add_enabled(on, egui::Button::new(egui::RichText::new(icon).size(17.0)).fill(Color32::TRANSPARENT).min_size(finger(ui)));
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, on, name));
+    let s = bounce(ui.ctx(), r.id, r.is_pointer_button_down_on());
+    if (s - 1.0).abs() > 0.004 {
+        let size = r.rect.size() * (2.0 - s);
+        lens(ui.painter(), egui::Rect::from_center_size(r.rect.center(), size), 18, frost(ui.ctx()));
+    }
     r.on_hover_text(if tip.is_empty() { name.to_string() } else { format!("{name} ({tip})") }).clicked()
 }
 
