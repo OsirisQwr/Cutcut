@@ -1,6 +1,6 @@
 """Membuat aplikasi Android. Pemakaian: python android/buat.py [--uji] [--tanpa-daftar]
-Hasil: dist/CanCut-<versi>.apk (HP arm64) dan dist/pembaruan-android.json (daftar versi bertanda tangan).
---uji: hanya target/hp/CanCut-uji.apk untuk emulator x86_64, tanpa daftar versi. --versi X memalsukan versi uji.
+Hasil: dist/Cucut-<versi>.apk (HP arm64) dan dist/pembaruan-android.json (daftar versi bertanda tangan).
+--uji: hanya target/hp/Cucut-uji.apk untuk emulator x86_64, tanpa daftar versi. --versi X memalsukan versi uji.
 --tanpa-daftar: daftar versinya ditandatangani di tempat lain (GitHub Actions)."""
 import hashlib, os, re, secrets, shutil, subprocess, sys, zipfile
 from pathlib import Path
@@ -62,7 +62,7 @@ jalan(jdk() / "java.exe", "-cp", BANGUN / "lib/d8.jar", "com.android.tools.r8.D8
 sumber, dasar = kerja / "res.zip", kerja / "dasar.apk"
 jalan(BANGUN / "aapt2.exe", "compile", "--dir", ROOT / "android/res", "-o", sumber)
 jalan(BANGUN / "aapt2.exe", "link", "-I", JAR, "--manifest", ROOT / "android/AndroidManifest.xml", "--min-sdk-version", API, "--target-sdk-version", 34,
-      "--version-code", kode, "--version-name", versi, "-o", dasar, sumber)
+      "--version-code", kode, "--version-name", versi, "--rename-manifest-package", "id.cucut.app", "-o", dasar, sumber)
 with zipfile.ZipFile(dasar, "a", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     z.write(kerja / "classes.dex", "classes.dex")
     for m in ("modnet.onnx", "yunet.onnx", "wajah.onnx"):
@@ -81,7 +81,7 @@ if not toko.exists():
     sandi.write_text(secrets.token_urlsafe(32), encoding="ascii")
     jalan(jdk() / "keytool.exe", "-genkeypair", "-keystore", toko, "-storetype", "PKCS12", "-storepass:file", sandi, "-alias", "cancut",
           "-keyalg", "RSA", "-keysize", "3072", "-validity", "18250", "-dname", "CN=CanCut")
-apk = kerja / f"CanCut-uji-{versi}.apk" if uji else ROOT / "dist" / f"CanCut-{versi}.apk"
+apk = kerja / f"Cucut-uji-{versi}.apk" if uji else ROOT / "dist" / f"Cucut-{versi}.apk"
 apk.parent.mkdir(exist_ok=True)
 jalan(jdk() / "java.exe", "-jar", BANGUN / "lib/apksigner.jar", "sign", "--ks", toko, "--ks-pass", f"file:{sandi}", "--v4-signing-enabled", "false", "--out", apk, rata)
 jalan(jdk() / "java.exe", "-jar", BANGUN / "lib/apksigner.jar", "verify", "--min-sdk-version", API, apk)
