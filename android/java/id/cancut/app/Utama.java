@@ -62,7 +62,7 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
-/** Jendela CanCut. Tampilan dan mesin editornya ada di pustaka Rust; kelas ini hanya mengurus hal milik Android. */
+/** Jendela Cucut. Tampilan dan mesin editornya ada di pustaka Rust; kelas ini hanya mengurus hal milik Android. */
 public class Utama extends NativeActivity {
     static {
         System.loadLibrary("cancut");
@@ -119,12 +119,21 @@ public class Utama extends NativeActivity {
     static String minta(String perintah, String a, String b) {
         Utama u = kini;
         if (u == null) {
-            return "!CanCut sedang ditutup";
+            return "!Cucut sedang ditutup";
         }
         try {
             switch (perintah) {
                 case "tempat":
                     return u.getFilesDir().getPath() + "\n" + u.getApplicationInfo().nativeLibraryDir;
+                case "jadwal":
+                    Cek.jadwalkan(u, a);
+                    if (!a.isEmpty()) {
+                        u.runOnUiThread(u::mintaIzinNotif);
+                    }
+                    return "";
+                case "notif":
+                    u.runOnUiThread(() -> u.beritahu(a));
+                    return "";
                 case "pilih":
                     u.jenis = a;
                     u.banyak = !b.isEmpty();
@@ -143,7 +152,7 @@ public class Utama extends NativeActivity {
                     u.runOnUiThread(() -> u.papan.tampil(!a.isEmpty()));
                     return "";
                 case "salin":
-                    u.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("CanCut", a));
+                    u.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Cucut", a));
                     return "";
                 case "penuh":
                     u.runOnUiThread(() -> u.penuh(!a.isEmpty(), !b.isEmpty()));
@@ -187,6 +196,25 @@ public class Utama extends NativeActivity {
         }
     }
 
+    // ---------- Notifikasi pembaruan ----------
+
+    private String versiBaru;
+
+    private void mintaIzinNotif() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 5);
+        }
+    }
+
+    private void beritahu(String versi) {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            versiBaru = versi;
+            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 5);
+            return;
+        }
+        Cek.beritahu(this, versi);
+    }
+
     // ---------- Pilih file ----------
 
     private static final int IZIN = 1, PILIH = 2, MIK = 3, PASANG = 4;
@@ -207,6 +235,54 @@ public class Utama extends NativeActivity {
     }
 
     private void pilih() {
+        if (jenis.equals("foto")) {
+            pilihGaleri();
+        } else if (jenis.equals("media")) {
+            // Galeri tidak memuat audio, jadi jalur file tetap disediakan.
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Tambah media dari")
+                    .setItems(new String[] {"Galeri foto & video", "File (termasuk audio)"}, (d, w) -> {
+                        if (w == 0) {
+                            pilihGaleri();
+                        } else {
+                            pilihFile();
+                        }
+                    })
+                    .setOnCancelListener(d -> kabar("terpilih", ""))
+                    .show();
+        } else {
+            pilihFile();
+        }
+    }
+
+    private void pilihGaleri() {
+        boolean foto = jenis.equals("foto");
+        Intent i;
+        if (Build.VERSION.SDK_INT >= 33) {
+            // Pemilih foto bawaan Android: tanpa tipe berarti foto dan video.
+            i = new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES);
+            if (foto) {
+                i.setType("image/*");
+            }
+            if (banyak) {
+                i.putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, android.provider.MediaStore.getPickImagesMaxLimit());
+            }
+        } else {
+            i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+            if (!foto) {
+                i.setType("*/*");
+                i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"image/*", "video/*"});
+            }
+            i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, banyak);
+        }
+        try {
+            startActivityForResult(i, PILIH);
+        } catch (Exception e) {
+            pilihFile();
+        }
+    }
+
+    private void pilihFile() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
         i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, banyak);
         if (jenis.equals("media")) {
@@ -223,7 +299,11 @@ public class Utama extends NativeActivity {
 
     @Override
     public void onRequestPermissionsResult(int kode, String[] p, int[] r) {
-        if (kode == IZIN) {
+        if (kode == 5) {
+            if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED && versiBaru != null) {
+                beritahu(versiBaru);
+            }
+        } else if (kode == IZIN) {
             pilih();
         } else if (kode == MIK) {
             kabar("mikrofon", r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED ? "1" : "0");
@@ -244,7 +324,7 @@ public class Utama extends NativeActivity {
                     }
                 }).start();
             } else {
-                kabar("gagal", "Pembaruan belum dipasang karena CanCut belum diizinkan memasang aplikasi.");
+                kabar("gagal", "Pembaruan belum dipasang karena Cucut belum diizinkan memasang aplikasi.");
             }
         }
         if (kode != PILIH) {
@@ -321,6 +401,15 @@ public class Utama extends NativeActivity {
 
     private String lokasi(Uri u) {
         try {
+            String jalur = String.valueOf(u.getPath());
+            if ("media".equals(u.getAuthority()) && jalur.startsWith("/picker")) {
+                // Lokasi dari pemilih foto hanya sementara. Untuk media lokal, cari file aslinya; selain itu disalin.
+                if (!u.getPathSegments().contains("com.android.providers.media.photopicker")) {
+                    return null;
+                }
+                return kolomData(android.content.ContentUris.withAppendedId(
+                        android.provider.MediaStore.Files.getContentUri("external"), Long.parseLong(u.getLastPathSegment())));
+            }
             if (!DocumentsContract.isDocumentUri(this, u)) {
                 return kolomData(u);
             }
@@ -364,14 +453,14 @@ public class Utama extends NativeActivity {
     private String simpan(File f) throws Exception {
         String nama = f.getName(), ext = nama.substring(nama.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
         Uri di = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
-        String folder = "Download/CanCut", mime = "application/octet-stream";
+        String folder = "Download/Cucut", mime = "application/octet-stream";
         if (ext.equals("mp4")) {
             di = MediaStore.Video.Media.EXTERNAL_CONTENT_URI;
-            folder = "Movies/CanCut";
+            folder = "Movies/Cucut";
             mime = "video/mp4";
         } else if (ext.equals("png")) {
             di = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
-            folder = "Pictures/CanCut";
+            folder = "Pictures/Cucut";
             mime = "image/png";
         } else if (ext.equals("mov") || ext.equals("mkv") || ext.equals("webm")) {
             mime = ext.equals("mov") ? "video/quicktime" : ext.equals("mkv") ? "video/x-matroska" : "video/webm";
@@ -451,7 +540,7 @@ public class Utama extends NativeActivity {
             try {
                 startForegroundService(i);
             } catch (Exception e) {
-                // Tanpa layanan ini ekspor tetap berjalan selama CanCut terbuka.
+                // Tanpa layanan ini ekspor tetap berjalan selama Cucut terbuka.
             }
         } else {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -712,10 +801,10 @@ public class Utama extends NativeActivity {
         }
         PackageInstaller p = getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams s = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-        // Hanya boleh menggantikan CanCut sendiri; Android juga menolak tanda tangan yang berbeda.
+        // Hanya boleh menggantikan Cucut sendiri; Android juga menolak tanda tangan yang berbeda.
         s.setAppPackageName(getPackageName());
         s.setSize(f.length());
-        // Setelah CanCut pernah memasang dirinya sendiri, Android tidak perlu bertanya lagi.
+        // Setelah Cucut pernah memasang dirinya sendiri, Android tidak perlu bertanya lagi.
         if (Build.VERSION.SDK_INT >= 31) s.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
         int id = p.createSession(s);
         try (PackageInstaller.Session x = p.openSession(id)) {
