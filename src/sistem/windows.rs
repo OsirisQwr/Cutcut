@@ -39,7 +39,7 @@ pub fn home() -> Option<PathBuf> {
     std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf))
 }
 
-/// Proses anak ikut berhenti kalau CanCut mati mendadak.
+/// Proses anak ikut berhenti kalau Cucut mati mendadak.
 pub fn adopt(child: &Child) {
     use windows::Win32::System::JobObjects::*;
     static JOB: OnceLock<usize> = OnceLock::new();
@@ -77,10 +77,10 @@ pub fn free_bytes(dir: &Path) -> Option<u64> {
 // ---------- Folder ----------
 
 pub fn data_dir() -> PathBuf {
-    PathBuf::from(std::env::var("APPDATA").unwrap_or_else(|_| ".".into())).join("CanCut")
+    PathBuf::from(std::env::var("APPDATA").unwrap_or_else(|_| ".".into())).join("Cucut")
 }
 pub fn cache_dir() -> PathBuf {
-    PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_else(|_| ".".into())).join("CanCut").join("cache")
+    PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_else(|_| ".".into())).join("Cucut").join("cache")
 }
 pub fn video_dir() -> PathBuf {
     PathBuf::from(std::env::var("USERPROFILE").unwrap_or_default()).join("Videos")
@@ -139,11 +139,11 @@ pub fn busy(_: bool) {}
 // ---------- Rahasia: Windows Credential Manager ----------
 
 fn target(name: &str) -> HSTRING {
-    HSTRING::from(format!("CanCut/{name}"))
+    HSTRING::from(format!("Cucut/{name}"))
 }
 pub fn secret_save(name: &str, secret: &str) -> Result<()> {
     let mut t: Vec<u16> = target(name).iter().copied().chain([0]).collect();
-    let mut user: Vec<u16> = "CanCut".encode_utf16().chain([0]).collect();
+    let mut user: Vec<u16> = "Cucut".encode_utf16().chain([0]).collect();
     let mut blob = secret.trim().as_bytes().to_vec();
     let c = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
@@ -222,11 +222,11 @@ pub fn speak(out: &Path, text: &str, voice: &str, rate: f32) -> Result<()> {
 
 // ---------- Pembaruan ----------
 
-/// Jalankan installer. Hasil `true` berarti CanCut harus menutup diri supaya filenya bisa diganti.
+/// Jalankan installer. Hasil `true` berarti Cucut harus menutup diri supaya filenya bisa diganti.
 pub fn install(p: &Path) -> Result<bool> {
     run_installer(p, "/PERBARUI")
 }
-/// Pasang diam-diam sesudah CanCut ditutup, tanpa membukanya lagi. Hanya untuk CanCut yang terpasang.
+/// Pasang diam-diam sesudah Cucut ditutup, tanpa membukanya lagi. Hanya untuk Cucut yang terpasang.
 pub fn install_on_exit(p: &Path) -> Result<()> {
     if home().is_some_and(|h| h.join("uninstall.exe").exists()) {
         run_installer(p, "/PERBARUI=tutup")?;
